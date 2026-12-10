@@ -2,7 +2,7 @@
 
 A RESTful backend application built with **Python, FastAPI, MySQL, and SQLAlchemy** to manage employees and their assigned tasks.
 
-The application provides employee and task management, JWT-based authentication, role-based access control, database migrations, pagination, filtering, sorting, and automated testing.
+The application provides employee and task management, JWT-based authentication, role-based access control, database migrations, pagination, filtering, sorting, application logging, Docker containerization, and automated testing.
 
 ## Features
 
@@ -38,7 +38,10 @@ The application provides employee and task management, JWT-based authentication,
 - Pydantic request and response validation.
 - Centralized exception handling.
 - Database transaction handling.
+- Application logging.
 - Automated tests using pytest.
+- Docker containerization using Docker Compose.
+- Continuous Integration using GitHub Actions.
 
 ## Technology Stack
 
@@ -55,12 +58,19 @@ The application provides employee and task management, JWT-based authentication,
 | Argon2 | Password hashing algorithm |
 | pytest | Automated testing |
 | Uvicorn | ASGI application server |
+| Docker | Application containerization |
+| Docker Compose | Multi-container management |
+| GitHub Actions | Continuous Integration |
 | Git and GitHub | Version control |
 
 ## Project Structure
 
 ```text
 employee-task-manager-system/
+│
+├── .github/
+│   └── workflows/
+│       └── tests.yml
 │
 ├── migrations/
 │   ├── versions/
@@ -73,6 +83,8 @@ employee-task-manager-system/
 │   ├── employees.py
 │   └── tasks.py
 │
+├── .dockerignore
+├── .env.example
 ├── .gitignore
 ├── alembic.ini
 ├── config.py
@@ -80,7 +92,10 @@ employee-task-manager-system/
 ├── database.py
 ├── db_models.py
 ├── dependencies.py
+├── docker-compose.yml
+├── Dockerfile
 ├── exceptions.py
+├── logging_config.py
 ├── main.py
 ├── models.py
 ├── requirements.txt
@@ -94,7 +109,7 @@ employee-task-manager-system/
 └── utils.py
 ```
 
-### Architecture
+## Architecture
 
 The application follows a layered structure:
 
@@ -106,12 +121,14 @@ The application follows a layered structure:
 - **Security:** Handle password hashing and JWT operations.
 - **Exceptions:** Define custom application exceptions and error handling.
 - **Migrations:** Maintain database schema changes using Alembic.
+- **Logging:** Configure application logging and request logging.
 
 ## Database Design
 
-The application uses MySQL with three primary tables:
+The application uses MySQL with three primary tables.
 
 ### Employees
+
 Stores employee information such as:
 - Employee ID
 - Name
@@ -120,6 +137,7 @@ Stores employee information such as:
 - Created timestamp
 
 ### Tasks
+
 Stores task information such as:
 - Task ID
 - Title
@@ -138,6 +156,7 @@ Each task belongs to an employee through a foreign key relationship.
 An index is configured on `tasks.employee_id` to support queries involving employee-task relationships.
 
 ### Users
+
 Stores authentication and authorization information:
 - User ID
 - Email
@@ -149,14 +168,17 @@ Newly registered users receive the `user` role by default. Administrative accoun
 
 ## Prerequisites
 
-Install the following before running the application:
-
-- Python
-- MySQL Server
+### For Local Development
+- Python 3.14
+- MySQL Server 8.0
 - Git
 - Visual Studio Code (recommended)
 
-## Installation and Setup
+### For Docker
+- Docker Desktop
+- Docker Compose
+
+## Installation and Setup — Local Development
 
 ### 1. Clone the repository
 
@@ -190,13 +212,19 @@ Windows PowerShell:
 pip install -r requirements.txt
 ```
 
-### 6. Create the MySQL database
+### 6. Create the MySQL databases
 
 Open MySQL Workbench or your MySQL client and execute:
 
 ```sql
 CREATE DATABASE employee_task_manager;
+
+CREATE DATABASE employee_task_manager_test;
 ```
+
+The application database and test database are kept separate to prevent automated tests from modifying application data.
+
+Ensure the configured MySQL user has the necessary privileges on both databases.
 
 ### 7. Configure environment variables
 
@@ -251,6 +279,89 @@ python -m uvicorn main:app --reload
 The application will start locally at:
 
 http://127.0.0.1:8000
+
+## Docker Setup
+
+The application can also be run using Docker Compose.
+
+Docker Compose manages two services:
+
+- **API:** Runs the FastAPI application.
+- **Database:** Runs MySQL 8.0.
+
+The API connects to MySQL through the Docker Compose service name `db`.
+
+The Docker database uses a named volume to persist data across container restarts.
+
+### 1. Configure Docker environment variables
+
+Add the following variables to your root `.env` file in addition to the local development variables:
+
+```env
+# Docker Database Configuration
+DOCKER_DB_PASSWORD=your_docker_database_password
+DOCKER_DB_ROOT_PASSWORD=your_docker_root_password
+```
+
+Use secure passwords of your own.
+
+### 2. Build and start the containers
+
+```bash
+docker compose up -d --build
+```
+
+This builds the API image and starts the API and MySQL containers.
+
+### 3. Check container status
+
+```bash
+docker compose ps
+```
+
+The MySQL container should show a healthy status.
+
+### 4. Apply database migrations
+
+```bash
+docker compose exec api alembic upgrade head
+```
+
+This creates the application tables inside the Docker MySQL database.
+
+### 5. Create an administrator account
+
+```bash
+docker compose exec api python create_admin.py
+```
+
+Follow the prompts to create an administrator account inside the Docker database.
+
+### 6. Access the application
+
+The Dockerized application is available at:
+
+http://localhost:8000
+
+Swagger documentation:
+
+http://localhost:8000/docs
+
+### Useful Docker Commands
+
+| Command | Purpose |
+|---|---|
+| `docker compose ps` | View container status |
+| `docker compose logs api` | View API logs |
+| `docker compose logs db` | View database logs |
+| `docker compose restart` | Restart containers |
+| `docker compose down` | Stop and remove containers |
+| `docker compose up -d` | Start containers |
+| `docker compose exec db mysql -u app_user -p employee_task_manager` | Open MySQL client inside the database container |
+
+**Database persistence:** The named Docker volume preserves database records when containers are restarted or removed using `docker compose down`.
+
+**Warning:** Avoid `docker compose down -v` unless you intentionally want to delete the database volume and its stored data.
 
 ## API Documentation
 
@@ -346,10 +457,14 @@ Refer to `/docs` for the exact available query parameters.
 
 The project uses pytest for automated testing.
 
-Run the complete test suite:
+### 1. Configure the test database
+
+Ensure the `employee_task_manager_test` database exists and the configured database user has the necessary privileges.
+
+### 2. Run the complete test suite
 
 ```bash
-pytest -v
+python -m pytest -v
 ```
 
 The tests cover:
@@ -361,7 +476,36 @@ The tests cover:
 - Database behavior.
 - Password hashing and security functionality.
 
-The test suite uses a separate test database to avoid modifying application data.
+The test suite uses a separate test database and transaction rollback to isolate test data.
+
+## Continuous Integration — GitHub Actions
+
+The project uses GitHub Actions to automatically execute the test suite.
+
+Workflow file:
+
+`.github/workflows/tests.yml`
+
+### CI Workflow
+
+The workflow is triggered when:
+
+- Code is pushed to the `main` branch.
+- A pull request is created targeting the `main` branch.
+
+### Workflow Steps
+
+1. Check out the repository.
+2. Set up Python.
+3. Start a MySQL 8.0 service.
+4. Install project dependencies.
+5. Apply Alembic database migrations.
+6. Execute the pytest test suite.
+7. Report the workflow result on GitHub.
+
+The CI workflow uses a separate test database and test-only credentials.
+
+This ensures that database migrations and automated tests are executed against a clean MySQL environment without accessing local development or production databases.
 
 ## Database Migrations
 
@@ -388,6 +532,12 @@ alembic downgrade -1
 
 Review autogenerated migration files before applying them.
 
+When running inside Docker, execute Alembic commands using:
+
+```bash
+docker compose exec api alembic upgrade head
+```
+
 ## Security Considerations
 
 - Passwords are stored as secure hashes rather than plaintext.
@@ -396,17 +546,17 @@ Review autogenerated migration files before applying them.
 - Public registration does not allow users to assign themselves the admin role.
 - Sensitive environment variables are stored in `.env`.
 - `.env` and `.venv` are excluded through `.gitignore`.
+- `.env` is excluded from Docker build context through `.dockerignore`.
+- Application request logging avoids logging passwords and authentication headers.
 
 ## Future Improvements
 
 Potential future enhancements include:
 
-- Docker containerization.
-- CI/CD pipeline integration.
 - Production deployment.
-- Structured application logging.
 - Additional monitoring and observability.
 - Rate limiting and further API security hardening.
+- Enhanced application monitoring.
 
 ## Author
 
