@@ -1,4 +1,5 @@
 from typing import Literal, Annotated
+
 from fastapi import APIRouter, status, Query, Depends
 
 from schemas import (
@@ -7,7 +8,8 @@ from schemas import (
     EmployeeResponse,
     EmployeeListResponse,
 )
-from services import(
+
+from services import (
     create_employee_service,
     get_all_employees_service,
     get_employee_service,
@@ -15,6 +17,7 @@ from services import(
     partial_update_employee_service,
     delete_employee_service,
 )
+
 from dependencies import DbSession, CurrentUser, require_admin
 from db_models import User as UserModel
 
@@ -25,10 +28,22 @@ router = APIRouter(
 )
 
 
+# Create Employee
 @router.post(
     "",
     status_code=status.HTTP_201_CREATED,
-    response_model=EmployeeResponse
+    response_model=EmployeeResponse,
+    summary="Create an employee",
+    description=(
+        "Create a new employee record. "
+        "Only administrators can create employees."
+    ),
+    responses={
+        401: {"description": "Authentication required or invalid token."},
+        403: {"description": "Admin privileges required."},
+        409: {"description": "Employee email already exists."},
+        422: {"description": "Request validation error."}
+    }
 )
 def create_employee(
     current_admin: Annotated[
@@ -41,21 +56,48 @@ def create_employee(
     return create_employee_service(db, employee)
 
 
+# Get All Employees
 @router.get(
     "",
     status_code=status.HTTP_200_OK,
-    response_model=EmployeeListResponse
+    response_model=EmployeeListResponse,
+    summary="Get all employees",
+    description=(
+        "Retrieve employees with pagination, optional role filtering, "
+        "and sorting. Authenticated users can access this endpoint."
+    ),
+    responses={
+        401: {"description": "Authentication required or invalid token."},
+        422: {"description": "Invalid query parameters."}
+    }
 )
 def get_all_employees(
     current_user: CurrentUser,
     db: DbSession,
-    page: int = Query(default=1, ge=1),
-    limit: int = Query(default=10, ge=1, le=100),
-    role: str | None = Query(default=None),
-    sort_by: Literal["id", "name", "role", "created_at"] = Query(default="id"),
-    sort_order: Literal["asc", "desc"] = Query(default="asc"),
+    page: int = Query(
+        default=1,
+        ge=1,
+        description="Page number (minimum 1)."
+    ),
+    limit: int = Query(
+        default=10,
+        ge=1,
+        le=100,
+        description="Number of employees per page (1–100)."
+    ),
+    role: str | None = Query(
+        default=None,
+        description="Filter employees by role."
+    ),
+    sort_by: Literal["id", "name", "role", "created_at"] = Query(
+        default="id",
+        description="Field used to sort employees."
+    ),
+    sort_order: Literal["asc", "desc"] = Query(
+        default="asc",
+        description="Sorting direction: ascending or descending."
+    ),
 ):
-
     return get_all_employees_service(
         db=db,
         page=page,
@@ -66,10 +108,21 @@ def get_all_employees(
     )
 
 
+# Get Single Employee
 @router.get(
     "/{employee_id}",
     status_code=status.HTTP_200_OK,
-    response_model=EmployeeResponse
+    response_model=EmployeeResponse,
+    summary="Get an employee",
+    description=(
+        "Retrieve a single employee using their employee ID. "
+        "Authenticated users can access this endpoint."
+    ),
+    responses={
+        401: {"description": "Authentication required or invalid token."},
+        404: {"description": "Employee not found."},
+        422: {"description": "Invalid employee ID."}
+    }
 )
 def get_employee(
     current_user: CurrentUser,
@@ -79,10 +132,24 @@ def get_employee(
     return get_employee_service(db, employee_id)
 
 
+# Replace Employee
 @router.put(
     "/{employee_id}",
     status_code=status.HTTP_200_OK,
-    response_model=EmployeeResponse
+    response_model=EmployeeResponse,
+    summary="Replace an employee",
+    description=(
+        "Replace an employee's editable information. "
+        "All required employee fields must be provided. "
+        "Only administrators can perform this operation."
+    ),
+    responses={
+        401: {"description": "Authentication required or invalid token."},
+        403: {"description": "Admin privileges required."},
+        404: {"description": "Employee not found."},
+        409: {"description": "Employee email already exists."},
+        422: {"description": "Request validation error."}
+    }
 )
 def update_employee(
     current_admin: Annotated[
@@ -96,10 +163,25 @@ def update_employee(
     return update_employee_service(db, employee_id, employee_data)
 
 
+# Partially Update Employee
 @router.patch(
     "/{employee_id}",
     status_code=status.HTTP_200_OK,
-    response_model=EmployeeResponse
+    response_model=EmployeeResponse,
+    summary="Partially update an employee",
+    description=(
+        "Update one or more employee fields without replacing "
+        "the entire employee record. Empty updates are not allowed. "
+        "Only administrators can perform this operation."
+    ),
+    responses={
+        400: {"description": "Empty update request."},
+        401: {"description": "Authentication required or invalid token."},
+        403: {"description": "Admin privileges required."},
+        404: {"description": "Employee not found."},
+        409: {"description": "Employee email already exists."},
+        422: {"description": "Request validation error."}
+    }
 )
 def partial_update_employee(
     current_admin: Annotated[
@@ -117,9 +199,23 @@ def partial_update_employee(
     )
 
 
+# Delete Employee
 @router.delete(
     "/{employee_id}",
-    status_code=status.HTTP_204_NO_CONTENT
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete an employee",
+    description=(
+        "Delete an employee by ID. "
+        "An employee with assigned tasks cannot be deleted. "
+        "Only administrators can perform this operation."
+    ),
+    responses={
+        401: {"description": "Authentication required or invalid token."},
+        403: {"description": "Admin privileges required."},
+        404: {"description": "Employee not found."},
+        409: {"description": "Employee has assigned tasks and cannot be deleted."},
+        422: {"description": "Invalid employee ID."}
+    }
 )
 def delete_employee(
     current_admin: Annotated[

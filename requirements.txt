@@ -1,3 +1,20 @@
+# Web framework and server
 fastapi[standard]
+
+# Validation
 email-validator
+
+# Database
+SQLAlchemy
+PyMySQL
+alembic
+
+# Environment configuration
+python-dotenv
+
+# Authentication and security
+pwdlib[argon2]
+PyJWT
+
+# Testing
 pytest

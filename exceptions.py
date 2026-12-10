@@ -40,4 +40,4 @@ class UserEmailAlreadyExistsError(AppException):
     status_code = 409
 
 class UnauthorizedUserError(AppException):
-    status_code=401
+    status_code = 401
